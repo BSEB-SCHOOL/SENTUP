@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sent-Up Marks Register</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">
+    <div class="school" id="hdrSchool">Sent-Up Marks Register</div>
+    <div class="meta" id="hdrMeta">Loading…</div>
+  </div>
+  <div class="top-actions">
+    <span class="chip" id="saveChip">–</span>
+    <button class="btn" id="btnReload" title="Reload masters &amp; marks from the Google Sheet">⟳ Reload</button>
+    <button class="btn primary" id="btnSave">Save</button>
+    <button class="btn ghost" id="btnLogout" hidden>Lock</button>
+  </div>
+</header>
+
+<div class="banner" id="banner" hidden></div>
+
+<nav class="tabs">
+  <button class="tab active" data-view="entry">✏️ Marks Entry</button>
+  <button class="tab" data-view="report">📄 Report</button>
+</nav>
+
+<main>
+  <!-- ============ MARKS ENTRY ============ -->
+  <section id="view-entry" class="view">
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search name / reg. no. / sl. no." autocomplete="off">
+      <select id="filter">
+        <option value="all">All students</option>
+        <option value="incomplete">Incomplete</option>
+        <option value="complete">Complete</option>
+        <option value="errors">With errors</option>
+      </select>
+      <label class="inline">After <b>Enter</b> go
+        <select id="enterDir"><option value="down">↓ down</option><option value="right">→ right</option></select>
+      </label>
+      <span class="progress" id="progress"></span>
+    </div>
+    <div class="hint">Type marks in the boxes. Use <kbd>Enter</kbd>, <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Tab</kbd> to move. Type <kbd>AB</kbd> for absent. Aggregate and result are calculated automatically.</div>
+    <div class="grid-wrap" id="gridWrap"><div class="empty">Loading…</div></div>
+  </section>
+
+  <!-- ============ REPORT ============ -->
+  <section id="view-report" class="view" hidden>
+    <div class="toolbar">
+      <button class="btn primary" id="btnPdf">⬇ Download PDF</button>
+      <button class="btn primary" id="btnXlsx">⬇ Download Excel</button>
+      <button class="btn" id="btnPrint">🖨 Print</button>
+      <span class="progress" id="reportNote"></span>
+    </div>
+    <div class="paper-wrap"><div class="paper" id="paper"></div></div>
+  </section>
+</main>
+
+<!-- PIN dialog -->
+<div class="overlay" id="login" hidden>
+  <form class="card" id="loginForm" autocomplete="off">
+    <h2>Sign in</h2>
+    <p class="muted">Enter the PIN set by the school administrator.</p>
+    <label>PIN<input id="pin" type="password" inputmode="numeric" required autofocus></label>
+    <label>Your name <span class="muted">(shown as “last updated by”)</span><input id="user" type="text" required></label>
+    <div class="err" id="loginErr"></div>
+    <button class="btn primary wide" type="submit">Open register</button>
+  </form>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="vendor/exceljs.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="js/demo-data.js"></script>
+<script src="js/model.js"></script>
+<script src="js/api.js"></script>
+<script src="js/export-xlsx.js"></script>
+<script src="js/export-pdf.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
