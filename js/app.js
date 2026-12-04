@@ -34,7 +34,7 @@
     const n = dirtyCount();
     if (S.M && S.M.cfg.EntryLocked) return chip('🔒 Entry locked', 'bad');
     if (n) return chip(n + ' unsaved', 'warn');
-    chip(SU.api.demo ? 'Demo ✓' : 'Saved ✓', 'ok');
+    chip(SU.api.demo ? 'Demo – saved on this device' : 'All changes saved ✓', 'ok');
   }
 
   /* ================= login ================= */
@@ -67,7 +67,6 @@
         S.M.cols.forEach((c) => { const v = src[c.key]; m[c.key] = v === undefined || v === null ? '' : String(v); });
         S.marks[s.reg] = m;
       });
-      S.byReg = {}; S.M.students.forEach((x) => (S.byReg[x.reg] = x));
       S.dirty = {};
       restoreDraft();
       S.loaded = true;
@@ -77,23 +76,21 @@
           : S.M.cfg.EntryLocked ? 'Entry is locked by the administrator (EntryLocked = TRUE in the Config sheet). Reports can still be downloaded.' : ''
       );
       $('btnLogout').hidden = SU.api.demo;
-      buildHeader(); buildGrid(); buildList();
-      setMode(S.mode || localStorage.getItem('su_mode') || (window.innerWidth < 800 ? 'cards' : 'grid'));
-      refreshChip(); updateProgress();
+      buildHeader(); buildGrid(); refreshChip(); updateProgress();
       if (!$('view-report').hidden) renderReport();
     } catch (err) {
       S.loaded = false;
       if (err.code === 'AUTH') { SU.api.logout(); showLogin('Wrong PIN – please try again.'); return; }
       $('gridWrap').innerHTML = '<div class="empty">⚠ ' + esc(err.message) + '<br><br><button class="btn primary" id="retry">Try again</button></div>';
       $('retry').onclick = loadAll;
-      chip('Offline', 'bad');
+      chip('Not connected', 'bad');
     }
   }
 
   function buildHeader() {
     const c = S.M.cfg;
     $('hdrSchool').textContent = c.SchoolName || 'Sent-Up Marks Register';
-    $('hdrMeta').textContent = [c.ExamName, 'Class ' + c.ClassName, S.M.students.length + ' students'].filter(Boolean).join('  •  ');
+    $('hdrMeta').textContent = [c.ExamName, 'UDISE ' + c.UdiseCode, 'Class ' + c.ClassName, S.M.students.length + ' students'].filter(Boolean).join('  •  ');
     document.title = (c.SchoolName || 'Marks') + ' – Marks Register';
   }
 
@@ -175,35 +172,22 @@
       S.M.cols.every((c) => SU.parseMark(S.marks[reg][c.key]).kind !== 'blank');
   }
 
-  /* one place that stores a mark and refreshes every view (grid row, card, sheet, totals) */
-  function cleanMark(raw) {
-    let v = String(raw).trim().toUpperCase();
-    if (/^A/.test(v)) v = 'AB';
-    return v.replace(/[^0-9.AB]/g, '');
-  }
-  function setMark(reg, k, raw) {
-    const v = cleanMark(raw);
-    S.marks[reg][k] = v;
-    (S.dirty[reg] = S.dirty[reg] || {})[k] = true;
-    const col = S.M.cols.find((c) => c.key === k);
-    const msg = SU.validateMark(v, col.full);
-    const tr = rowEl(reg);
-    if (tr) {
-      const gi = tr.querySelector('input[data-k="' + CSS.escape(k) + '"]');
-      if (gi) { if (gi.value !== v) gi.value = v; gi.classList.add('dirty'); gi.classList.toggle('err', !!msg); gi.title = msg; }
-      tr.dataset.err = tr.querySelector('input.err') ? '1' : '';
-      updateRow(tr);
-    }
-    updateListItem(reg);
-    persistDraft(); refreshChip(); updateProgress(); scheduleSave();
-    return { v, msg };
-  }
-
   $('gridWrap').addEventListener('input', (e) => {
     const inp = e.target;
     if (!inp.classList.contains('mk')) return;
-    const r = setMark(inp.closest('tr').dataset.reg, inp.dataset.k, inp.value);
-    if (r.v !== inp.value) inp.value = r.v;
+    let v = inp.value.trim().toUpperCase();
+    if (/^A/.test(v)) v = 'AB';
+    v = v.replace(/[^0-9.AB]/g, '');
+    if (v !== inp.value) inp.value = v;
+    const tr = inp.closest('tr'); const reg = tr.dataset.reg; const k = inp.dataset.k;
+    S.marks[reg][k] = v;
+    (S.dirty[reg] = S.dirty[reg] || {})[k] = true;
+    inp.classList.add('dirty');
+    const msg = SU.validateMark(v, Number(inp.dataset.full));
+    inp.classList.toggle('err', !!msg); inp.title = msg;
+    tr.dataset.err = tr.querySelector('input.err') ? '1' : '';
+    updateRow(tr);
+    persistDraft(); refreshChip(); updateProgress(); scheduleSave();
   });
 
   $('gridWrap').addEventListener('focusin', (e) => { if (e.target.classList.contains('mk')) e.target.select(); });
@@ -230,29 +214,21 @@
     if (target && target[0]) focusCell(target[0], target[1]);
   });
 
-  /* ---- search / filter (applies to both the card list and the grid) ---- */
-  const hasErr = (reg) => S.M.cols.some((c) => SU.validateMark(S.marks[reg][c.key], c.full));
+  /* ---- search / filter ---- */
   function applyFilter() {
-    if (!S.M) return;
     const q = $('search').value.trim().toLowerCase();
-    const f = S.filter || 'all';
+    const f = $('filter').value;
     S.M.students.forEach((s) => {
+      const tr = rowEl(s.reg); if (!tr) return;
       let show = !q || (s.name + ' ' + s.reg + ' ' + s.sl).toLowerCase().includes(q);
       if (show && f === 'incomplete') show = !isComplete(s.reg);
       if (show && f === 'complete') show = isComplete(s.reg);
-      if (show && f === 'errors') show = hasErr(s.reg);
-      const tr = rowEl(s.reg), el = listEl(s.reg);
-      if (tr) tr.classList.toggle('hidden', !show);
-      if (el) el.classList.toggle('hidden', !show);
+      if (show && f === 'errors') show = !!tr.dataset.err;
+      tr.classList.toggle('hidden', !show);
     });
   }
   $('search').addEventListener('input', applyFilter);
-  $('filterChips').addEventListener('click', (e) => {
-    const b = e.target.closest('.fc'); if (!b) return;
-    S.filter = b.dataset.f;
-    document.querySelectorAll('.fc').forEach((x) => x.classList.toggle('on', x === b));
-    applyFilter();
-  });
+  $('filter').addEventListener('change', applyFilter);
 
   function updateProgress() {
     if (!S.M) return;
@@ -263,122 +239,8 @@
       const r = SU.compute(S.marks[s.reg], S.M.cols, S.M.cfg).result;
       if (r === 'Pass') pass++; else if (r === 'Fail' || r === 'Absent') fail++;
     });
-    $('progress').textContent = done + ' of ' + total + ' students complete  •  Pass ' + pass + '  •  Fail/Absent ' + fail;
-    $('pfill').style.width = (total ? Math.round((done / total) * 100) : 0) + '%';
+    $('progress').textContent = done + ' / ' + total + ' students complete  •  Pass ' + pass + '  •  Fail/Absent ' + fail;
   }
-
-  /* ================= student cards (phone friendly) ================= */
-  const hue = (t) => { let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
-  const initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  const listEl = (reg) => $('listWrap').querySelector('.stu[data-reg="' + CSS.escape(reg) + '"]');
-
-  function listItemHTML(s) {
-    const r = SU.compute(S.marks[s.reg], S.M.cols, S.M.cfg);
-    const pct = Math.round((r.filled / r.total) * 100);
-    return '<div class="av" style="background:hsl(' + hue(s.reg) + ',55%,48%)">' + esc(initials(s.name)) + '</div>' +
-      '<div class="sinfo"><div class="sname">' + esc(s.sl) + '. ' + esc(s.name) + '</div>' +
-      '<div class="ssub">' + esc(s.reg) + (s.father ? ' · ' + esc(s.father) : '') + '</div>' +
-      '<div class="mini"><i style="width:' + pct + '%"></i></div></div>' +
-      '<div class="sright"><b>' + (r.agg === '' ? '–' : r.agg) + '</b>' +
-      (r.result ? '<span class="pill ' + r.result + '">' + r.result + '</span>' : '<span class="pill todo">' + r.filled + '/' + r.total + '</span>') + '</div>';
-  }
-  function buildList() {
-    $('listWrap').innerHTML = S.M.students.length
-      ? S.M.students.map((s) => '<button class="stu" data-reg="' + esc(s.reg) + '">' + listItemHTML(s) + '</button>').join('')
-      : '<div class="empty">No students found in the “Students” sheet.</div>';
-    S.M.students.forEach((s) => { const el = listEl(s.reg); if (el) el.classList.toggle('err', hasErr(s.reg)); });
-    applyFilter();
-  }
-  function updateListItem(reg) {
-    const el = listEl(reg); if (!el) return;
-    el.innerHTML = listItemHTML(S.byReg[reg]);
-    el.classList.toggle('err', hasErr(reg));
-  }
-  $('listWrap').addEventListener('click', (e) => { const b = e.target.closest('.stu'); if (b) openSheet(b.dataset.reg); });
-
-  function setMode(m) {
-    S.mode = m; try { localStorage.setItem('su_mode', m); } catch (e) { /* ignore */ }
-    $('listWrap').hidden = m !== 'cards';
-    $('gridBox').hidden = m !== 'grid';
-    document.querySelectorAll('#viewSeg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
-  }
-  $('viewSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
-
-  /* ---- full-screen entry sheet for one student ---- */
-  const SH = { reg: null, pushed: false };
-  const shownRegs = () => S.M.students.filter((s) => { const el = listEl(s.reg); return el && !el.classList.contains('hidden'); }).map((s) => s.reg);
-
-  function openSheet(reg) {
-    SH.reg = reg; renderSheet(true);
-    $('sheet').hidden = false; document.body.classList.add('noscroll');
-    if (!SH.pushed) { history.pushState({ sheet: 1 }, ''); SH.pushed = true; }
-  }
-  function hideSheet() {
-    const reg = SH.reg;
-    $('sheet').hidden = true; document.body.classList.remove('noscroll'); SH.reg = null;
-    const el = reg && listEl(reg); if (el) el.scrollIntoView({ block: 'center' });
-  }
-  function closeSheet() { if (SH.pushed) history.back(); else hideSheet(); }
-  window.addEventListener('popstate', () => { SH.pushed = false; if (!$('sheet').hidden) hideSheet(); });
-
-  function renderSheet(focus) {
-    const s = S.byReg[SH.reg]; const regs = shownRegs(); const i = regs.indexOf(s.reg);
-    const ro = S.M.cfg.EntryLocked;
-    $('shName').textContent = s.name;
-    $('shReg').textContent = 'Sl ' + s.sl + ' · ' + s.reg;
-    $('shPos').textContent = i >= 0 ? (i + 1) + ' / ' + regs.length : '';
-    let h = '<div class="sinfo-box"><div><small>Father</small>' + esc(s.father || '–') + '</div><div><small>Mother</small>' + esc(s.mother || '–') +
-      '</div><div><small>Date of birth</small>' + esc(s.dob || '–') + '</div><div><small>Gender</small>' + esc(s.gender || '–') + '</div></div>';
-    [['THEORY', 'THEORY MARKS'], ['PRACTICAL', 'PRACTICAL / INTERNAL']].forEach(([comp, title]) => {
-      const cs = S.M.cols.filter((c) => c.component === comp);
-      if (!cs.length) return;
-      h += '<div class="sec">' + title + '</div><div class="tiles">';
-      cs.forEach((c) => {
-        const v = S.marks[s.reg][c.key]; const msg = SU.validateMark(v, c.full);
-        h += '<div class="tile' + (msg ? ' err' : '') + '" data-k="' + esc(c.key) + '"><button type="button" class="ab' + (v === 'AB' ? ' on' : '') + '" tabindex="-1">AB</button>' +
-          '<span class="tl">' + esc(c.header) + (c.sub ? ' · ' + esc(c.sub) : '') + '</span><span class="tm">Max ' + c.full + '</span>' +
-          '<input inputmode="decimal" enterkeyhint="next" autocomplete="off" maxlength="6" value="' + esc(v) + '"' + (ro ? ' readonly' : '') + '>' +
-          '<span class="em">' + esc(msg) + '</span></div>';
-      });
-      h += '</div>';
-    });
-    $('shBody').innerHTML = h; $('shBody').scrollTop = 0;
-    $('shPrev').disabled = i <= 0; $('shNext').disabled = i < 0 || i >= regs.length - 1;
-    sheetSummary();
-    if (focus && !ro) { const f = Array.from($('shBody').querySelectorAll('.tile input')).find((x) => !x.value) ; if (f) setTimeout(() => f.focus(), 120); }
-  }
-  function sheetSummary() {
-    const r = SU.compute(S.marks[SH.reg], S.M.cols, S.M.cfg);
-    $('shAgg').textContent = r.agg === '' ? '–' : r.agg;
-    $('shRes').innerHTML = r.result ? '<span class="pill ' + r.result + '">' + r.result + '</span>' : '<span class="pill todo">' + r.filled + '/' + r.total + '</span>';
-  }
-  function tileSet(tile, raw) {
-    const inp = tile.querySelector('input');
-    const r = setMark(SH.reg, tile.dataset.k, raw);
-    inp.value = r.v;
-    tile.classList.toggle('err', !!r.msg); tile.querySelector('.em').textContent = r.msg;
-    tile.querySelector('.ab').classList.toggle('on', r.v === 'AB');
-    sheetSummary();
-  }
-  function stepStudent(d) {
-    const regs = shownRegs(); const i = regs.indexOf(SH.reg); const n = regs[i + d];
-    if (n) { SH.reg = n; renderSheet(true); }
-  }
-  $('shBody').addEventListener('input', (e) => { const t = e.target.closest('.tile'); if (t && e.target.tagName === 'INPUT') tileSet(t, e.target.value); });
-  $('shBody').addEventListener('click', (e) => {
-    const b = e.target.closest('.ab'); if (!b || S.M.cfg.EntryLocked) return;
-    const t = b.closest('.tile'); tileSet(t, b.classList.contains('on') ? '' : 'AB');
-  });
-  $('shBody').addEventListener('focusin', (e) => { if (e.target.tagName === 'INPUT') e.target.select(); });
-  $('shBody').addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
-    e.preventDefault();
-    const ins = Array.from($('shBody').querySelectorAll('.tile input')); const i = ins.indexOf(e.target);
-    if (i < ins.length - 1) ins[i + 1].focus(); else { e.target.blur(); if (!$('shNext').disabled) stepStudent(1); }
-  });
-  $('shPrev').addEventListener('click', () => stepStudent(-1));
-  $('shNext').addEventListener('click', () => stepStudent(1));
-  $('shClose').addEventListener('click', closeSheet);
 
   /* ================= saving ================= */
   function scheduleSave() {
@@ -478,22 +340,9 @@
     });
     h += '</tbody></table>';
     $('paper').innerHTML = h;
-    const aggs = L.rows.map((r) => r.agg).filter((a) => a !== '');
-    const cnt = (x) => L.rows.filter((r) => r.result === x).length;
-    const card = (cls, num, lab) => '<div class="stat ' + cls + '"><b>' + num + '</b><span>' + lab + '</span></div>';
-    $('stats').innerHTML = card('', L.rows.length, 'Students') + card('p', L.counts.boys + ' / ' + L.counts.girls, 'Boys / Girls') +
-      card('g', cnt('Pass'), 'Pass') + card('r', cnt('Fail') + cnt('Absent'), 'Fail / Absent') +
-      card('o', aggs.length ? Math.round(aggs.reduce((a, b) => a + b, 0) / aggs.length) : '–', 'Average aggregate') +
-      card('', aggs.length ? Math.max.apply(null, aggs) : '–', 'Highest aggregate');
-    applyZoom();
     const n = dirtyCount();
     $('reportNote').textContent = n ? '⚠ ' + n + ' unsaved entries are included in this report' : L.rows.length + ' students';
   }
-
-  S.zoom = window.innerWidth < 800 ? 0.45 : 1;
-  function applyZoom() { $('paper').style.zoom = S.zoom; $('zVal').textContent = Math.round(S.zoom * 100) + '%'; }
-  $('zIn').addEventListener('click', () => { S.zoom = Math.min(1.5, +(S.zoom + 0.1).toFixed(2)); applyZoom(); });
-  $('zOut').addEventListener('click', () => { S.zoom = Math.max(0.25, +(S.zoom - 0.1).toFixed(2)); applyZoom(); });
 
   async function runExport(btn, fn) {
     const old = btn.textContent; btn.disabled = true; btn.textContent = 'Preparing…';

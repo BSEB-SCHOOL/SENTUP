@@ -67,7 +67,7 @@ The included workflow (`.github/workflows/pages.yml`) publishes the site; it wil
 ---
 
 ## Using the app
-* **Marks Entry** – on a phone the default is **Cards**: tap a student, a full-screen sheet opens with big number boxes (Enter = next box, **AB** button for absent, Prev/Next student, live aggregate and result; the phone's Back button closes it). Search and the All / Pending / Done / Errors chips filter the list. On a laptop use **Grid** (switch with the Cards/Grid toggle): type marks in the grid. `Enter` / `↑` `↓` / `Tab` move between cells (Enter direction is selectable),
+* **Marks Entry** – type marks in the grid. `Enter` / `↑` `↓` / `Tab` move between cells (Enter direction is selectable),
   `AB` = absent. Values above the full marks turn red and are not saved. Aggregate and Result update instantly.
   Entries auto-save a few seconds after you stop typing (and unsaved entries survive a refresh).
 * **Report** – on-screen preview of the register, then **Download PDF**, **Download Excel**, or **Print**.
