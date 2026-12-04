@@ -6,6 +6,6 @@
              in this browser) – useful for trying the app out.
 ------------------------------------------------------------------- */
 window.SU_CONFIG = {
-  API_URL: 'https://script.google.com/macros/s/AKfycbxPhxOPOjGGEOTNCGiOLjEiJkrcGJSqPvx_SQp3sZ0h5GduhMDOukn9y3wo9YWWtfF-/exec',
+  API_URL: 'https://script.google.com/macros/s/AKfycbyDlVerOZTxtdYcqobmOntYl4K_mUJ7uacYCHr6IKoXzz2H0L9dyaaOwccWbrYZyx1y/exec',
   AUTOSAVE_SECONDS: 3,      // save automatically this many seconds after you stop typing (0 = manual only)
 };
